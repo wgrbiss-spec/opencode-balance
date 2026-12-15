@@ -72,3 +72,9 @@
 - **Motivo:** pedido do usuário para versionar a pasta do balanço e gerar o zip após a melhoria de privacidade/treinamento no chip.
 - **Arquivos afetados:** `package.json` (versão 0.2.0), `CHANGELOG.md` (esta entrada), `lib/freeModels.js`, `src/gui.ts`, `dist/gui-experimental.cjs`, `package-lock.json`, `README.md` (alterações locais acumuladas, commitadas nesta versão), pasta do projeto renomeada para `opencode-balance-v0.2.0/`, `opencode_balance_v0.2.0.zip` (criado, fora do repositório).
 
+## 2026-12-15 (publicação v0.2.0 no GitHub)
+
+- **Decisão/alteração:** publicado no repositório remoto `wgrbiss-spec/opencode-balance` (branch `main`) o commit da v0.2.0 (modelos grátis ∞ no chip em vermelho/verde conforme uso de dados para treinamento, via `go.training` da API oficial do Go), mais esta entrada de CHANGELOG; o remoto estava em `d4b1159` (v0.1.0).
+- **Motivo:** pedido do usuário para comitar/publicar a versão 0.2.0 do balanço no GitHub.
+- **Arquivos afetados:** repositório remoto `wgrbiss-spec/opencode-balance` (branch `main` avançada para a v0.2.0), este `CHANGELOG.md` (esta entrada, incluída no push). Nenhum arquivo de código alterado nesta etapa.
+
