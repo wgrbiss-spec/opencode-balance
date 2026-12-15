@@ -78,3 +78,27 @@
 - **Motivo:** pedido do usuário para comitar/publicar a versão 0.2.0 do balanço no GitHub.
 - **Arquivos afetados:** repositório remoto `wgrbiss-spec/opencode-balance` (branch `main` avançada para a v0.2.0), este `CHANGELOG.md` (esta entrada, incluída no push). Nenhum arquivo de código alterado nesta etapa.
 
+## 2026-12-15 (caixinha de dica ao passar o mouse nos modelos grátis)
+
+- **Decisão/alteração:** adicionada ao chip uma caixinha de dica (tooltip customizada, `[data-balance-tip="1"]`, fixa ao lado da linha) exibida ao passar o mouse (e ao focar) sobre cada modelo grátis: vermelho → “Este modelo usa os seus dados para treinamento”; verde → “Este modelo não utiliza os dados para treinamento”; neutro → “Uso de dados para treinamento não informado pela API”. As linhas receberam `pointer-events:auto` (o chip tem `pointer-events:none`, motivo pelo qual o `title` nativo não aparecia), `data-tip`/`aria-label` e eventos mouseenter/mouseleave/focus/blur; a dica é escondida ao refazer a lista e removida no cleanup. Mudanças locais sobre a v0.2.0, ainda não commitadas/publicadas.
+- **Motivo:** pedido do usuário para mostrar, ao passar o mouse sobre os itens vermelhos/verdes, uma caixinha de texto ao lado explicando se o modelo usa ou não os dados para treinamento.
+- **Arquivos afetados:** `src/gui.ts` (`ensureTip`, `hideTip`, `showTip`, linhas com eventos e remoção da dica no cleanup), `dist/gui-experimental.cjs` (build, também sincronizado para a cópia instalada em `~/.config/opencode/plugins/opencode-balance`), `README.md`, este `CHANGELOG.md` (esta entrada, somente local).
+
+## 2026-12-15 (três limites no chip: Janela de 5 horas, Semanal e Mensal)
+
+- **Decisão/alteração:** o chip passou a mostrar os três medidores Go em linhas separadas com o percentual usado, como no site do OpenCode Go: `Janela de 5 horas: N% usado`, `Semanal: N% usado`, `Mensal: N% usado` (quando houver budget monetário, a linha `Saldo: R$ X` vem primeiro). Rótulo `rolling` renomeado de “Janela rolante” para “Janela de 5 horas” em `lib/limits.js` (vale também para o resumo da tool). O tom do chip considera o maior percentual entre os medidores (limite atingido ou ≥90% = vermelho; ≥70% = amarelo). O `[data-main]` do chip recebeu `white-space: pre-line` para exibir as linhas. Mudanças locais sobre a v0.2.0, ainda não commitadas/publicadas.
+- **Motivo:** pedido do usuário para deixar igual ao site do OpenCode Go, mostrando Janela de 5 horas, Semanal e Mensal, cada um com seu percentual, em vez de só a janela mais cheia como “Janela rolante”.
+- **Arquivos afetados:** `lib/limits.js` (rótulo `rolling`), `src/gui.ts` (montagem das linhas dos três medidores + budget no chip), `dist/gui-experimental.cjs` (build, também sincronizado para a cópia instalada em `~/.config/opencode/plugins/opencode-balance`), `README.md`, este `CHANGELOG.md` (esta entrada, somente local).
+
+## 2026-12-15 (chip sem ícone e alinhado à esquerda)
+
+- **Decisão/alteração:** removido o ícone de carteira do topo do chip e o bloco principal virou texto direto (`[data-main]` como `display:block`, `text-align:left`), com as linhas dos medidores (`Janela de 5 horas`, `Semanal`, `Mensal`) e dos modelos grátis começando na mesma margem esquerda do chip. O ícone continua declarado em `icons` do plugin, mas não é mais desenhado no chip. Mudanças locais sobre a v0.2.0, ainda não commitadas/publicadas.
+- **Motivo:** pedido do usuário após ver o chip na janela — estava desorganizado com o ícone ao lado do texto de várias linhas; queria retirar o ícone e alinhar os valores à esquerda, no mesmo alinhamento dos modelos.
+- **Arquivos afetados:** `src/gui.ts` (`ensureChip`: remoção do `BALANCE_ICON` do HTML e alinhamento à esquerda), `dist/gui-experimental.cjs` (build, também sincronizado para a cópia instalada em `~/.config/opencode/plugins/opencode-balance`), este `CHANGELOG.md` (esta entrada, somente local).
+
+## 2026-12-15 (versão 0.3.0)
+
+- **Decisão/alteração:** versão do `package.json` elevada de 0.2.0 para 0.3.0 reunindo as melhorias desta rodada: tooltip ao passar o mouse nos modelos grátis (vermelho = usa dados para treinamento; verde = não usa; neutro = não informado), três limites no chip em linhas separadas como no site do OpenCode Go (`Janela de 5 horas`, `Semanal`, `Mensal`, cada um com `% usado`, e rótulo `rolling` renomeado para “Janela de 5 horas”), e remoção do ícone de carteira do chip com alinhamento à esquerda igual ao das linhas dos modelos. Pasta do projeto renomeada para `opencode-balance-v0.3.0`, commit local e zip de backup `opencode_balance_v0.3.0.zip` gerado na raiz do workspace.
+- **Motivo:** pedido do usuário para versionar a pasta do balanço, gerar zip de backup e publicar a nova versão no GitHub.
+- **Arquivos afetados:** `package.json` (versão 0.3.0), `CHANGELOG.md` (esta entrada), `src/gui.ts`, `lib/limits.js`, `dist/gui-experimental.cjs`, `README.md` (alterações locais desta rodada, commitadas nesta versão), pasta do projeto renomeada para `opencode-balance-v0.3.0/`, `opencode_balance_v0.3.0.zip` (criado, fora do repositório).
+

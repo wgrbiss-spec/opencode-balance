@@ -30,6 +30,46 @@ function windowSetup(ctx: any) {
   const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v)
   const fmtUSD = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }).format(v)
 
+  function ensureTip() {
+    if (typeof document === 'undefined' || !document.body) return null
+    const existing = document.querySelector('[data-balance-tip="1"]')
+    if (existing) return existing as HTMLElement
+    const tip = document.createElement('div')
+    tip.setAttribute('data-balance-tip', '1')
+    tip.setAttribute('role', 'tooltip')
+    tip.style.cssText =
+      'position:fixed;z-index:100000;display:none;max-width:260px;padding:6px 8px;border-radius:6px;' +
+      'background:#111827;color:#fff;font-size:11px;font-weight:500;line-height:1.35;text-align:left;' +
+      'box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none;white-space:normal;'
+    document.body.appendChild(tip)
+    return tip
+  }
+
+  function hideTip() {
+    if (typeof document === 'undefined') return
+    const tip = document.querySelector('[data-balance-tip="1"]') as HTMLElement | null
+    if (tip && tip.style.display !== 'none') tip.style.display = 'none'
+  }
+
+  function showTip(line: HTMLElement) {
+    const text = line.getAttribute('data-tip')
+    if (!text) return
+    const tip = ensureTip()
+    if (!tip) return
+    if (tip.textContent !== text) tip.textContent = text
+    tip.style.display = 'block'
+    try {
+      const rect = line.getBoundingClientRect()
+      const viewportW = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1200
+      const left = Math.max(8, Math.min(rect.right + 10, viewportW - 276))
+      tip.style.left = `${Math.round(left)}px`
+      tip.style.top = `${Math.round(rect.top + rect.height / 2)}px`
+      tip.style.transform = 'translateY(-50%)'
+    } catch {
+      // sem geometria disponível
+    }
+  }
+
   function ensureChip() {
     if (typeof document === 'undefined' || !document.body) return null
     const existing = document.querySelector('button[data-opencode-balance="1"], div[data-opencode-balance="1"]')
@@ -39,8 +79,8 @@ function windowSetup(ctx: any) {
     chip.setAttribute('role', 'status')
     chip.title = `Custo registrado pelo OpenCode nos últimos ${days} dias (tokens na tool opencode_balance.resumo_saldo)`
     chip.innerHTML =
-      `<span style="display:inline-flex;align-items:center;gap:6px">${BALANCE_ICON}<span data-main="1">${label()}</span></span>` +
-      `<span data-free="1" style="font-size:11px;font-weight:500;opacity:.85;display:block;white-space:pre-line"></span>`
+      `<span data-main="1" style="display:block;white-space:pre-line;line-height:1.35;text-align:left">${label()}</span>` +
+      `<span data-free="1" style="font-size:11px;font-weight:500;opacity:.85;display:block;white-space:pre-line;text-align:left"></span>`
     chip.style.cssText =
       'position:fixed;left:12px;bottom:12px;z-index:99999;max-width:min(300px,90vw);display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;' +
       'padding:6px 10px;border-radius:12px;border:1px solid rgba(128,128,128,.45);background:Canvas;color:CanvasText;' +
@@ -60,6 +100,7 @@ function windowSetup(ctx: any) {
     const freeKey = items === null ? 'null' : JSON.stringify(items)
     if (freeSpan && freeSpan.dataset.key !== freeKey) {
       freeSpan.dataset.key = freeKey
+      hideTip()
       freeSpan.textContent = ''
       if (items !== null) {
         const list = items.length > 0 ? items : [{ id: '', name: 'nenhum grátis agora', training: undefined }]
@@ -68,14 +109,27 @@ function windowSetup(ctx: any) {
           line.setAttribute('data-free-line', '1')
           line.style.display = 'block'
           line.textContent = `∞ ${m.name}`
+          let tipText = ''
           if (m.training === true) {
             line.style.color = '#dc2626'
-            line.title = 'Usa seus dados para treinamento'
+            tipText = 'Este modelo usa os seus dados para treinamento'
           } else if (m.training === false) {
             line.style.color = '#16a34a'
-            line.title = 'Não usa seus dados para treinamento'
+            tipText = 'Este modelo não utiliza os dados para treinamento'
           } else if (items.length > 0) {
-            line.title = 'Uso de dados para treinamento: não informado pela API'
+            tipText = 'Uso de dados para treinamento não informado pela API'
+          }
+          if (tipText) {
+            line.setAttribute('data-tip', tipText)
+            line.setAttribute('aria-label', `${line.textContent} — ${tipText}`)
+            // O chip tem pointer-events:none; a linha precisa reativar para
+            // receber o hover e mostrar a caixinha de dica ao lado.
+            line.style.pointerEvents = 'auto'
+            line.style.cursor = 'default'
+            line.addEventListener('mouseenter', () => showTip(line))
+            line.addEventListener('mouseleave', hideTip)
+            line.addEventListener('focus', () => showTip(line))
+            line.addEventListener('blur', hideTip)
           }
           freeSpan.appendChild(line)
         }
@@ -119,22 +173,29 @@ function windowSetup(ctx: any) {
       ])
       const costUSD = Number(stats?.cost) || 0
 
-      // 1) Budget monetário da conta (limit/spent em USD): restante em R$.
+      // 1) Limites da conta: budget monetário (se existir) + os três medidores
+      // Go (Janela de 5 horas, Semanal, Mensal), cada um com o % usado, como
+      // no site do OpenCode Go.
       const budget = primaryBudget(limitsOut)
-      if (budget) {
-        const remainingUSD = Math.max(0, (Number(budget.limit) || 0) - (Number(budget.spent) || 0))
-        const pct = budgetPercentUsed(budget)
-        setLabel(rate ? `Saldo: ${fmtBRL(remainingUSD * rate.rate)}` : `Saldo: ${fmtUSD(remainingUSD)}`)
-        setTone(pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'success')
+      const meters = limitsOut?.meters ?? []
+      if (budget || meters.length > 0) {
+        const lines: string[] = []
+        let toneLevel = 0
+        if (budget) {
+          const remainingUSD = Math.max(0, (Number(budget.limit) || 0) - (Number(budget.spent) || 0))
+          const pct = budgetPercentUsed(budget)
+          lines.push(rate ? `Saldo: ${fmtBRL(remainingUSD * rate.rate)}` : `Saldo: ${fmtUSD(remainingUSD)}`)
+          toneLevel = Math.max(toneLevel, pct >= 100 ? 2 : pct >= 80 ? 1 : 0)
+        }
+        for (const m of meters) {
+          lines.push(`${m.label}: ${Math.round(m.percent)}% usado`)
+          toneLevel = Math.max(toneLevel, m.limited || m.percent >= 90 ? 2 : m.percent >= 70 ? 1 : 0)
+        }
+        setLabel(lines.join('\n'))
+        setTone(toneLevel === 2 ? 'danger' : toneLevel === 1 ? 'warning' : 'success')
       } else {
-        // 2) Medidores Go (rolante/semanal/mensal): restante em % da janela mais cheia.
-        const meters = limitsOut?.meters ?? []
-        if (meters.length > 0) {
-          const tightest = [...meters].sort((a, b) => b.percent - a.percent)[0]
-          const remainingPct = Math.max(0, 100 - tightest.percent)
-          setLabel(`Falta ${remainingPct.toFixed(0)}% (${tightest.label})`)
-          setTone(tightest.limited || tightest.percent >= 90 ? 'danger' : tightest.percent >= 70 ? 'warning' : 'success')
-        } else if (rate) {
+        // 2) Sem limites/budget da conta: gasto convertido / limite manual do usuário.
+        if (rate) {
           // 3) Sem limites da conta: gasto convertido / limite manual do usuário.
           const spentBrl = costUSD * rate.rate
           if (budgetBrl && budgetBrl > 0) {
@@ -165,7 +226,7 @@ function windowSetup(ctx: any) {
   return () => {
     clearInterval(timer)
     if (typeof document !== 'undefined') {
-      document.querySelectorAll('[data-opencode-balance="1"]').forEach((node) => node.remove())
+      document.querySelectorAll('[data-opencode-balance="1"], [data-balance-tip="1"]').forEach((node) => node.remove())
     }
   }
 }
