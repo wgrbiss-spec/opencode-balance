@@ -47,3 +47,28 @@
 - **Decisão/alteração:** publicado o plugin no GitHub em `wgrbiss-spec/opencode-balance` (branch `main`, primeiro commit com todo o projeto, incluindo este CHANGELOG e o bundle `dist/` compilado).
 - **Motivo:** pedido do usuário para disponibilizar o plugin no GitHub dele, após o zip de backup.
 - **Arquivos afetados:** repositório remoto `wgrbiss-spec/opencode-balance` (criado via API se não existia), metadados git locais em `opencode-balance/.git` (criados), este `CHANGELOG.md` (esta entrada, incluída no push).
+
+## 2026-12-15 (instalação via GitHub)
+
+- **Decisão/alteração:** reinstalado o plugin a partir do GitHub: clone de `wgrbiss-spec/opencode-balance` (commit `d4b1159`) para a pasta do projeto `opencode-balance/`, `npm install --omit=dev`, symlink sem espaços em `~/.local/share/opencode/plugins/opencode-balance` e registros no config global e no `opencode.jsonc` do workspace. Nenhuma alteração de código; esta entrada fica apenas local (não commitada).
+- **Motivo:** pedido do usuário para instalar o plugin via GitHub após a desinstalação local.
+- **Arquivos afetados:** `opencode-balance/` (clone criado), `~/.config/opencode/opencode.jsonc` (entrada do plugin restaurada), `opencode.jsonc` do workspace (registro `./opencode-balance`), symlink de registro (criado), este `CHANGELOG.md` (esta entrada, somente local).
+
+## 2026-12-15 (instalação fora do workspace)
+
+- **Decisão/alteração:** instalação movida da pasta do projeto no workspace para a pasta do OpenCode (`~/.config/opencode/plugins/opencode-balance`), como cópia real sem symlink: o workspace é temporário e será apagado pelo usuário, sem afetar o plugin instalado. Config global reapontado para o novo caminho, com valores/opções preservados.
+- **Motivo:** pedido do usuário para os plugins ficarem instalados junto do OpenCode, e não no workspace.
+- **Arquivos afetados:** `~/.config/opencode/plugins/opencode-balance/` (cópia instalada a partir da pasta do projeto, com dependências), `~/.config/opencode/opencode.jsonc` (caminho do pacote atualizado), este `CHANGELOG.md` (esta entrada, somente na cópia instalada).
+
+## 2026-12-15 (modelos grátis em vermelho/verde conforme treinamento)
+
+- **Decisão/alteração:** o chip do canto inferior esquerdo passou a colorir cada modelo grátis (∞) conforme uso dos dados para treinamento: vermelho (`#dc2626`) quando `go.training === true`, verde (`#16a34a`) quando `false`, neutro quando a API não informa; o `title` de cada linha explica o estado. A classificação vem da API oficial do Go (`https://opencode.ai/inference/go/v1/models`, campo `go.training`), consultada em paralelo ao catálogo local a cada abertura da janela (sem hardcode; CORS liberado). Adicionados `trainingByModelId` e `fetchGoTrainingFlags` em `lib/freeModels.js`; `fetchFreeModels` da GUI combina a lista local de grátis com o mapa de treinamento por id. Conferido na API real: Beam Contributor e Iceman Contributor Free = `true` (vermelho); Muse Ember 1.1 Free e SubQ Savant 1.4 Free = `false` (verde). Mudanças locais ainda não commitadas/publicadas no GitHub.
+- **Motivo:** pedido do usuário para ver no chip, atualizado a cada abertura como o saldo, quais modelos grátis usam seus dados para treinamento (vermelho) e quais não usam (verde), conforme a página de privacidade do Go.
+- **Arquivos afetados:** `lib/freeModels.js` (`GO_MODELS_URL`, `trainingByModelId`, `fetchGoTrainingFlags`), `src/gui.ts` (`fetchFreeModels` busca o mapa de treinamento; `paintChip` cria uma linha por modelo grátis com cor e `title`), `dist/gui-experimental.cjs` (build, também sincronizado para a cópia instalada em `~/.config/opencode/plugins/opencode-balance`), `package-lock.json` (dependências restauradas no projeto para o build), `README.md`, este `CHANGELOG.md` (esta entrada, somente local).
+
+## 2026-12-15 (versão 0.2.0)
+
+- **Decisão/alteração:** versão do `package.json` elevada de 0.1.0 para 0.2.0 (modelos grátis ∞ no chip com cor por uso de dados para treinamento via `go.training` da API oficial do Go), pasta do projeto renomeada para `opencode-balance-v0.2.0`, commit local e zip de backup `opencode_balance_v0.2.0.zip` gerado na raiz do workspace. Publicação no GitHub pendente.
+- **Motivo:** pedido do usuário para versionar a pasta do balanço e gerar o zip após a melhoria de privacidade/treinamento no chip.
+- **Arquivos afetados:** `package.json` (versão 0.2.0), `CHANGELOG.md` (esta entrada), `lib/freeModels.js`, `src/gui.ts`, `dist/gui-experimental.cjs`, `package-lock.json`, `README.md` (alterações locais acumuladas, commitadas nesta versão), pasta do projeto renomeada para `opencode-balance-v0.2.0/`, `opencode_balance_v0.2.0.zip` (criado, fora do repositório).
+

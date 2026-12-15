@@ -13,7 +13,7 @@
 import { Plugin } from '@opencode/plugin/gui'
 import { createSignal } from 'solid-js'
 import { fetchUsdBrlRate } from '../lib/exchange.js'
-import { filterFreeGoModels } from '../lib/freeModels.js'
+import { fetchGoTrainingFlags, filterFreeGoModels } from '../lib/freeModels.js'
 import { budgetPercentUsed, normalizeLimits, primaryBudget } from '../lib/limits.js'
 
 const BALANCE_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="display:block;flex:none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V4Z" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6h11" stroke="currentColor" stroke-width="1.3"/><circle cx="11.2" cy="9.6" r="1.1" fill="currentColor"/></svg>`
@@ -24,7 +24,7 @@ function windowSetup(ctx: any) {
   const days = Math.min(365, Math.max(1, Math.round(Number(ctx.options?.days) || 30)))
   const [label, setLabel] = createSignal(`Saldo ${days}d: …`)
   const [tone, setTone] = createSignal<'success' | 'warning' | 'danger' | undefined>(undefined)
-  const [freeLine, setFreeLine] = createSignal('')
+  const [freeItems, setFreeItems] = createSignal<Array<{ id: string; name: string; training?: boolean }> | null>(null)
 
   const budgetBrl = Number(ctx.options?.budgetBRL ?? ctx.options?.budgetBrl) || null
   const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v)
@@ -56,22 +56,50 @@ function windowSetup(ctx: any) {
     const span = chip.querySelector('[data-main="1"]')
     if (span && span.textContent !== text) span.textContent = text
     const freeSpan = chip.querySelector('[data-free="1"]')
-    const freeText = freeLine()
-    if (freeSpan && freeSpan.textContent !== freeText) freeSpan.textContent = freeText
+    const items = freeItems()
+    const freeKey = items === null ? 'null' : JSON.stringify(items)
+    if (freeSpan && freeSpan.dataset.key !== freeKey) {
+      freeSpan.dataset.key = freeKey
+      freeSpan.textContent = ''
+      if (items !== null) {
+        const list = items.length > 0 ? items : [{ id: '', name: 'nenhum grátis agora', training: undefined }]
+        for (const m of list) {
+          const line = document.createElement('span')
+          line.setAttribute('data-free-line', '1')
+          line.style.display = 'block'
+          line.textContent = `∞ ${m.name}`
+          if (m.training === true) {
+            line.style.color = '#dc2626'
+            line.title = 'Usa seus dados para treinamento'
+          } else if (m.training === false) {
+            line.style.color = '#16a34a'
+            line.title = 'Não usa seus dados para treinamento'
+          } else if (items.length > 0) {
+            line.title = 'Uso de dados para treinamento: não informado pela API'
+          }
+          freeSpan.appendChild(line)
+        }
+      }
+    }
     const t = tone()
     const background = t === 'danger' ? 'rgba(220,38,38,.16)' : t === 'warning' ? 'rgba(217,119,6,.16)' : 'Canvas'
     if (chip.style.background !== background) chip.style.background = background
   }
 
-  // Modelos grátis ∞ do Go: relidos do catálogo a cada abertura da janela
-  // (acompanham as trocas diárias do provedor, sem scraping da página).
+  // Modelos grátis ∞ do Go + uso de dados para treinamento (`go.training`):
+  // relidos do catálogo local e da API oficial do Go a cada abertura da
+  // janela (acompanham as trocas diárias do provedor, sem scraping).
+  // Vermelho = usa dados para treinamento; verde = não usa; neutro = não informado.
   async function fetchFreeModels() {
     try {
-      const models = await ctx.client.model.list()
+      const [models, training] = await Promise.all([
+        ctx.client.model.list(),
+        fetchGoTrainingFlags().catch(() => null),
+      ])
       const free = filterFreeGoModels(models)
-      setFreeLine(free.length > 0 ? free.map((m) => `∞ ${m.name}`).join('\n') : '∞ nenhum grátis agora')
+      setFreeItems(free.map((m) => ({ id: m.id, name: m.name, training: training ? training.get(m.id) : undefined })))
     } catch {
-      setFreeLine('')
+      setFreeItems(null)
     }
     paintChip()
   }
