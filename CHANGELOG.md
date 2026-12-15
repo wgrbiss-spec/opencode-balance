@@ -102,3 +102,9 @@
 - **Motivo:** pedido do usuário para versionar a pasta do balanço, gerar zip de backup e publicar a nova versão no GitHub.
 - **Arquivos afetados:** `package.json` (versão 0.3.0), `CHANGELOG.md` (esta entrada), `src/gui.ts`, `lib/limits.js`, `dist/gui-experimental.cjs`, `README.md` (alterações locais desta rodada, commitadas nesta versão), pasta do projeto renomeada para `opencode-balance-v0.3.0/`, `opencode_balance_v0.3.0.zip` (criado, fora do repositório).
 
+## 2026-12-15 (publicação v0.3.0 no GitHub)
+
+- **Decisão/alteração:** publicado no repositório remoto `wgrbiss-spec/opencode-balance` (branch `main`) o commit da v0.3.0 (tooltip nos modelos grátis, três limites no chip — Janela de 5 horas/Semanal/Mensal — e chip sem ícone alinhado à esquerda), mais esta entrada de CHANGELOG; o remoto estava em `7b4239c` (v0.2.0).
+- **Motivo:** pedido do usuário para versionar, gerar zip e comitar/publicar direto no GitHub.
+- **Arquivos afetados:** repositório remoto `wgrbiss-spec/opencode-balance` (branch `main` avançada para a v0.3.0), este `CHANGELOG.md` (esta entrada, incluída no push). Nenhum arquivo de código alterado nesta etapa.
+
