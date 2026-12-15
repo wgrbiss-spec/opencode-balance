@@ -120,3 +120,9 @@
 - **Motivo:** pedido do usuário para versionar a correção como 0.3.1, gerar o zip de backup na pasta e publicar no GitHub.
 - **Arquivos afetados:** `package.json` (versão 0.3.1), `package-lock.json` (versão da raiz 0.3.1), pasta do projeto renomeada para `opencode-balance-v0.3.1/`, `opencode_balance_v0.3.1.zip` (criado na raiz do workspace, fora do repositório), cópia instalada `~/.config/opencode/plugins/opencode-balance/package.json` e `package-lock.json` (versão 0.3.1), este `CHANGELOG.md` (esta entrada).
 
+## 2026-12-15 (publicação v0.3.1 no GitHub)
+
+- **Decisão/alteração:** publicado no repositório remoto `wgrbiss-spec/opencode-balance` (branch `main`) o commit `54ea561` da v0.3.1 (remoção do `title` nativo do chip, que aparecia sobreposto à dica de treinamento dos modelos grátis), mais esta entrada de CHANGELOG; o remoto estava em `6491668` (publicação da v0.3.0).
+- **Motivo:** pedido do usuário, após testar a correção no app, para versionar como 0.3.1, gerar o zip de backup e publicar no GitHub.
+- **Arquivos afetados:** repositório remoto `wgrbiss-spec/opencode-balance` (branch `main` avançada para a v0.3.1), este `CHANGELOG.md` (esta entrada, incluída no push). Nenhum arquivo de código alterado nesta etapa.
+
