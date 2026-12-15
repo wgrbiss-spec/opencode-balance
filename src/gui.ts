@@ -73,11 +73,16 @@ function windowSetup(ctx: any) {
   function ensureChip() {
     if (typeof document === 'undefined' || !document.body) return null
     const existing = document.querySelector('button[data-opencode-balance="1"], div[data-opencode-balance="1"]')
-    if (existing) return existing as HTMLElement
+    if (existing) {
+      // Sem title no chip: o tooltip nativo do ancestral aparecia junto da
+      // dica customizada ao passar o mouse sobre um modelo grátis (as linhas
+      // têm pointer-events:auto, o chip não).
+      existing.removeAttribute('title')
+      return existing as HTMLElement
+    }
     const chip = document.createElement('div')
     chip.setAttribute('data-opencode-balance', '1')
     chip.setAttribute('role', 'status')
-    chip.title = `Custo registrado pelo OpenCode nos últimos ${days} dias (tokens na tool opencode_balance.resumo_saldo)`
     chip.innerHTML =
       `<span data-main="1" style="display:block;white-space:pre-line;line-height:1.35;text-align:left">${label()}</span>` +
       `<span data-free="1" style="font-size:11px;font-weight:500;opacity:.85;display:block;white-space:pre-line;text-align:left"></span>`

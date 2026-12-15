@@ -108,3 +108,15 @@
 - **Motivo:** pedido do usuário para versionar, gerar zip e comitar/publicar direto no GitHub.
 - **Arquivos afetados:** repositório remoto `wgrbiss-spec/opencode-balance` (branch `main` avançada para a v0.3.0), este `CHANGELOG.md` (esta entrada, incluída no push). Nenhum arquivo de código alterado nesta etapa.
 
+## 2026-12-15 (tooltip nativo do chip sobre os modelos)
+
+- **Decisão/alteração:** removido o `title` nativo do chip (`Custo registrado pelo OpenCode nos últimos N dias (tokens na tool opencode_balance.resumo_saldo)`) em `ensureChip` e limpeza defensiva (`removeAttribute('title')`) no chip já existente no DOM ao reaproveitá-lo. Causa: o chip tem `pointer-events:none`, então o `title` nunca aparecia — até as linhas dos modelos grátis ganharem `pointer-events:auto` para a dica customizada; aí o navegador passou a mostrar também o `title` do ancestral chip, sobreposto à caixinha de treinamento. A dica customizada dos modelos (vermelho/verde/neutro) fica intacta. Build refeito (`npm run build:gui`, após `npm install --include=dev`) e bundle sincronizado para a cópia instalada. Mudanças locais sobre a v0.3.0, ainda não commitadas/publicadas.
+- **Motivo:** pedido do usuário após ver, ao passar o mouse sobre um modelo, duas dicas sobrepostas: a de treinamento (correta) e a faixa “Custo registrado pelo OpenCode nos últimos 30 dias (tokens na tool opencode_balance.resumo_saldo)” (não era para aparecer).
+- **Arquivos afetados:** `src/gui.ts` (`ensureChip`: remoção do `chip.title` + limpeza no reaproveitamento), `dist/gui-experimental.cjs` (build, também sincronizado para a cópia instalada em `~/.config/opencode/plugins/opencode-balance`, incluindo o `src/gui.ts` dela), `package-lock.json` (restaurado pelo `npm install --include=dev`), este `CHANGELOG.md` (esta entrada, somente local).
+
+## 2026-12-15 (versão 0.3.1)
+
+- **Decisão/alteração:** versão do `package.json`/`package-lock.json` elevada de 0.3.0 para 0.3.1 (somente a correção do tooltip nativo do chip sobre os modelos), pasta do projeto renomeada para `opencode-balance-v0.3.1` e zip de backup `opencode_balance_v0.3.1.zip` gerado na raiz do workspace (sem `node_modules`). A cópia instalada em `~/.config/opencode/plugins/opencode-balance` também teve a versão elevada para 0.3.1. Correção testada pelo usuário no app antes da publicação.
+- **Motivo:** pedido do usuário para versionar a correção como 0.3.1, gerar o zip de backup na pasta e publicar no GitHub.
+- **Arquivos afetados:** `package.json` (versão 0.3.1), `package-lock.json` (versão da raiz 0.3.1), pasta do projeto renomeada para `opencode-balance-v0.3.1/`, `opencode_balance_v0.3.1.zip` (criado na raiz do workspace, fora do repositório), cópia instalada `~/.config/opencode/plugins/opencode-balance/package.json` e `package-lock.json` (versão 0.3.1), este `CHANGELOG.md` (esta entrada).
+
