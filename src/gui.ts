@@ -13,8 +13,9 @@
 import { Plugin } from '@opencode/plugin/gui'
 import { createSignal } from 'solid-js'
 import { fetchUsdBrlRate } from '../lib/exchange.js'
-import { fetchGoTrainingFlags, filterFreeGoModels } from '../lib/freeModels.js'
+import { fetchGoTrainingFlags, filterFreeGoModels, withTrainingFlags } from '../lib/freeModels.js'
 import { budgetPercentUsed, normalizeLimits, primaryBudget } from '../lib/limits.js'
+import { retryOperation } from '../lib/retry.js'
 
 const BALANCE_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="display:block;flex:none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V4Z" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6h11" stroke="currentColor" stroke-width="1.3"/><circle cx="11.2" cy="9.6" r="1.1" fill="currentColor"/></svg>`
 
@@ -25,6 +26,13 @@ function windowSetup(ctx: any) {
   const [label, setLabel] = createSignal(`Saldo ${days}d: …`)
   const [tone, setTone] = createSignal<'success' | 'warning' | 'danger' | undefined>(undefined)
   const [freeItems, setFreeItems] = createSignal<Array<{ id: string; name: string; training?: boolean }> | null>(null)
+  // Bolinha do chip: verde = online/consultando, vermelho = offline/falhando.
+  const [isOnline, setIsOnline] = createSignal(typeof navigator !== 'undefined' ? navigator.onLine : true)
+
+  let disposed = false
+  let refreshRunning = false
+  let freeRunning = false
+  let lastLimits: ReturnType<typeof normalizeLimits> = null
 
   const budgetBrl = Number(ctx.options?.budgetBRL ?? ctx.options?.budgetBrl) || null
   const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v)
@@ -70,6 +78,20 @@ function windowSetup(ctx: any) {
     }
   }
 
+  function makeStatusDot() {
+    const dot = document.createElement('span')
+    dot.setAttribute('data-status', '1')
+    dot.setAttribute('role', 'img')
+    dot.style.cssText =
+      'display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;margin-top:4px;' +
+      'background:#dc2626;pointer-events:auto;cursor:default'
+    dot.addEventListener('mouseenter', () => showTip(dot))
+    dot.addEventListener('mouseleave', hideTip)
+    dot.addEventListener('focus', () => showTip(dot))
+    dot.addEventListener('blur', hideTip)
+    return dot
+  }
+
   function ensureChip() {
     if (typeof document === 'undefined' || !document.body) return null
     const existing = document.querySelector('button[data-opencode-balance="1"], div[data-opencode-balance="1"]')
@@ -78,14 +100,29 @@ function windowSetup(ctx: any) {
       // dica customizada ao passar o mouse sobre um modelo grátis (as linhas
       // têm pointer-events:auto, o chip não).
       existing.removeAttribute('title')
+      // Chip criado por versão anterior (sem a bolinha): migra no lugar.
+      if (!existing.querySelector('[data-status="1"]')) {
+        const main = existing.querySelector('[data-main="1"]')
+        if (main && main.parentElement === existing) {
+          const row = document.createElement('span')
+          row.style.cssText = 'display:flex;align-items:flex-start;gap:6px'
+          existing.insertBefore(row, main)
+          row.appendChild(makeStatusDot())
+          row.appendChild(main)
+        } else {
+          existing.insertBefore(makeStatusDot(), existing.firstChild)
+        }
+      }
       return existing as HTMLElement
     }
     const chip = document.createElement('div')
     chip.setAttribute('data-opencode-balance', '1')
     chip.setAttribute('role', 'status')
     chip.innerHTML =
-      `<span data-main="1" style="display:block;white-space:pre-line;line-height:1.35;text-align:left">${label()}</span>` +
+      `<span data-row="1" style="display:flex;align-items:flex-start;gap:6px">` +
+      `<span data-main="1" style="display:block;white-space:pre-line;line-height:1.35;text-align:left">${label()}</span></span>` +
       `<span data-free="1" style="font-size:11px;font-weight:500;opacity:.85;display:block;white-space:pre-line;text-align:left"></span>`
+    chip.querySelector('[data-row="1"]')?.prepend(makeStatusDot())
     chip.style.cssText =
       'position:fixed;left:12px;bottom:12px;z-index:99999;max-width:min(300px,90vw);display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;' +
       'padding:6px 10px;border-radius:12px;border:1px solid rgba(128,128,128,.45);background:Canvas;color:CanvasText;' +
@@ -100,6 +137,19 @@ function windowSetup(ctx: any) {
     const text = label()
     const span = chip.querySelector('[data-main="1"]')
     if (span && span.textContent !== text) span.textContent = text
+    const dot = chip.querySelector('[data-status="1"]') as HTMLElement | null
+    if (dot) {
+      const on = isOnline()
+      const bg = on ? '#16a34a' : '#dc2626'
+      if (dot.style.background !== bg) dot.style.background = bg
+      const tipText = on
+        ? 'Online: consultas funcionando'
+        : 'Offline: sem conexão — tentando de novo (5x a cada 10 s e a cada 60 s)'
+      if (dot.getAttribute('data-tip') !== tipText) {
+        dot.setAttribute('data-tip', tipText)
+        dot.setAttribute('aria-label', tipText)
+      }
+    }
     const freeSpan = chip.querySelector('[data-free="1"]')
     const items = freeItems()
     const freeKey = items === null ? 'null' : JSON.stringify(items)
@@ -147,35 +197,69 @@ function windowSetup(ctx: any) {
 
   // Modelos grátis ∞ do Go + uso de dados para treinamento (`go.training`):
   // relidos do catálogo local e da API oficial do Go a cada abertura da
-  // janela (acompanham as trocas diárias do provedor, sem scraping).
+  // janela e a cada refresh de 60 s (acompanham as trocas diárias do
+  // provedor, sem scraping). Antes a busca rodava só na abertura: se aquela
+  // chamada falhasse, `training` ficava undefined e as cores nunca voltavam.
   // Vermelho = usa dados para treinamento; verde = não usa; neutro = não informado.
+  // Retentativa: até 5 tentativas a cada 10 s; se falhar tudo, mantém a lista
+  // já exibida e o ciclo de 60 s (e o evento `online`) tenta de novo.
+  let lastTraining = new Map<string, boolean>()
   async function fetchFreeModels() {
+    if (freeRunning || disposed) return
+    freeRunning = true
     try {
-      const [models, training] = await Promise.all([
-        ctx.client.model.list(),
-        fetchGoTrainingFlags().catch(() => null),
-      ])
-      const free = filterFreeGoModels(models)
-      setFreeItems(free.map((m) => ({ id: m.id, name: m.name, training: training ? training.get(m.id) : undefined })))
+      const items = await retryOperation(
+        async () => {
+          const [models, training] = await Promise.all([
+            ctx.client.model.list(),
+            fetchGoTrainingFlags().catch(() => null),
+          ])
+          if (training && training.size > 0) lastTraining = training
+          const free = withTrainingFlags(filterFreeGoModels(models), lastTraining)
+          const mapped = free.map((m) => ({ id: m.id, name: m.name, training: m.training }))
+          setFreeItems(mapped)
+          // Só conta como sucesso quando as cores vieram; senão retenta.
+          return lastTraining.size > 0 ? mapped : null
+        },
+        { isDisposed: () => disposed },
+      )
+      if (items === null && freeItems() === null) setFreeItems(null)
+      if (!disposed) {
+        if (items !== null) setIsOnline(true)
+        else if (lastLimits === null) setIsOnline(false)
+      }
     } catch {
-      setFreeItems(null)
+      if (freeItems() === null) setFreeItems(null)
+    } finally {
+      freeRunning = false
     }
-    paintChip()
+    if (!disposed) paintChip()
   }
 
   async function refresh() {
+    if (refreshRunning || disposed) return
+    refreshRunning = true
     try {
-      const [stats, rate, limitsOut] = await Promise.all([
+      // Limites (janela de 5 horas/semanal/mensal): até 5 tentativas a cada
+      // 10 s; se falhar tudo, mantém os últimos medidores exibidos e o ciclo
+      // de 60 s (e o evento `online`) tenta de novo, sem desistir.
+      const freshLimits = retryOperation(
+        async () => normalizeLimits(await ctx.client.experimental.usage.limits({})),
+        { isDisposed: () => disposed },
+      )
+      const [stats, rate, fresh] = await Promise.all([
         ctx.client.experimental.session.stats({
           from: Date.now() - days * DAY_MS,
           to: Date.now(),
         }),
         fetchUsdBrlRate(),
-        ctx.client.experimental.usage
-          .limits({})
-          .then((out: any) => normalizeLimits(out))
-          .catch(() => null),
+        freshLimits,
       ])
+      const limitsOut = fresh ?? lastLimits
+      if (fresh) {
+        lastLimits = fresh
+        setIsOnline(true)
+      }
       const costUSD = Number(stats?.cost) || 0
 
       // 1) Limites da conta: budget monetário (se existir) + os três medidores
@@ -220,16 +304,42 @@ function windowSetup(ctx: any) {
     } catch {
       setLabel('Saldo: indisponível')
       setTone('danger')
+      if (lastTraining.size === 0) setIsOnline(false)
+    } finally {
+      refreshRunning = false
     }
-    paintChip()
+    if (!disposed) paintChip()
   }
 
   void refresh()
   void fetchFreeModels()
-  const timer = setInterval(() => void refresh(), 60_000)
+  const timer = setInterval(() => {
+    void refresh()
+    void fetchFreeModels()
+  }, 60_000)
+  // Internet voltou: retenta na hora em vez de esperar o próximo ciclo de 60 s.
+  const onOnline = () => {
+    setIsOnline(true)
+    paintChip()
+    void refresh()
+    void fetchFreeModels()
+  }
+  const onOffline = () => {
+    setIsOnline(false)
+    paintChip()
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+  }
 
   return () => {
+    disposed = true
     clearInterval(timer)
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
     if (typeof document !== 'undefined') {
       document.querySelectorAll('[data-opencode-balance="1"], [data-balance-tip="1"]').forEach((node) => node.remove())
     }

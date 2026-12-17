@@ -12,7 +12,12 @@
  */
 import { Plugin } from '@opencode/plugin'
 import { fetchUsdBrlRate } from './lib/exchange.js'
-import { filterFreeGoModels, formatFreeModelsLines } from './lib/freeModels.js'
+import {
+  fetchGoTrainingFlags,
+  filterFreeGoModels,
+  formatFreeModelsLines,
+  withTrainingFlags,
+} from './lib/freeModels.js'
 import { formatLimitsLines, normalizeLimits } from './lib/limits.js'
 import { aggregateMessages, formatBRL, formatSummary } from './lib/stats.js'
 
@@ -208,7 +213,8 @@ export default Plugin.define({
             rate: rate?.rate ?? 0,
           })
           const freeModels = await fetchFreeGoModels(ctx)
-          const freeLines = formatFreeModelsLines(freeModels)
+          const trainingFlags = await fetchGoTrainingFlags().catch(() => null)
+          const freeLines = formatFreeModelsLines(withTrainingFlags(freeModels, trainingFlags))
           const content = `${formatSummary(stats, { days, source, rate, budgetBrl })}\n\nLimites da conta:\n${limitLines.join('\n')}\n\n${freeLines.join('\n')}`
           return { content }
         },
