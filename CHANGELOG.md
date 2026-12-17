@@ -162,3 +162,9 @@
 - **Motivo:** pedido do usuário — trocar a bolinha por (ONLINE) em verde e (offline) em vermelho.
 - **Arquivos afetados:** `src/gui.ts` (`makeStatusDot` vira selo de texto, pintura por medidor com texto/cor), `dist/gui-experimental.cjs` (build), `README.md`, este `CHANGELOG.md` (esta entrada, somente local). Mudanças locais ainda não commitadas/publicadas no GitHub.
 
+## 2026-12-17 (versão 0.4.0)
+
+- **Decisão/alteração:** versão do `package.json`/`package-lock.json` elevada de 0.3.1 para **0.4.0** (novas funcionalidades desde a 0.3.1: cores de treinamento restauradas com casamento por canonical_id e marcadores na tool, retentativas 5× a cada 10 s com espera contínua e retomada no evento `online`, e status por linha de medidor com `(ONLINE)` verde/`(offline)` vermelho). Pasta do workspace `opencode-balance/` sincronizada a partir da cópia instalada e commitada localmente com tag `v0.4.0`; publicação no GitHub pendente da autenticação do usuário (3 commits anteriores + este). A cópia instalada em `~/.config/opencode/plugins/opencode-balance` também está em 0.4.0.
+- **Motivo:** pedido do usuário — atualizar a pasta do workspace e versioná-la.
+- **Arquivos afetados:** `package.json`, `package-lock.json` (versão da raiz), este `CHANGELOG.md` (esta entrada, somente local), cópia do workspace `opencode-balance/` (sincronizada e commitada com tag `v0.4.0`).
+
