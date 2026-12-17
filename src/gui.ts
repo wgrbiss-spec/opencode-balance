@@ -21,13 +21,30 @@ const BALANCE_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none
 
 const DAY_MS = 86_400_000
 
+// Medidores consultados a cada 60 s, um para cada bolinha do chip.
+const METERS = [
+  { name: 'rolling', label: 'Janela de 5 horas' },
+  { name: 'weekly', label: 'Semanal' },
+  { name: 'monthly', label: 'Mensal' },
+] as const
+
 function windowSetup(ctx: any) {
   const days = Math.min(365, Math.max(1, Math.round(Number(ctx.options?.days) || 30)))
   const [label, setLabel] = createSignal(`Saldo ${days}d: …`)
   const [tone, setTone] = createSignal<'success' | 'warning' | 'danger' | undefined>(undefined)
   const [freeItems, setFreeItems] = createSignal<Array<{ id: string; name: string; training?: boolean }> | null>(null)
-  // Bolinha do chip: verde = online/consultando, vermelho = offline/falhando.
-  const [isOnline, setIsOnline] = createSignal(typeof navigator !== 'undefined' ? navigator.onLine : true)
+  // Bolinhas do chip (uma por medidor): verde = consulta de 60 s funcionando
+  // para aquele medidor, vermelho = offline/falhando (retentando).
+  const initiallyOnline = typeof navigator !== 'undefined' ? navigator.onLine : true
+  const [meterOnline, setMeterOnline] = createSignal<Record<string, boolean>>(
+    Object.fromEntries(METERS.map((m) => [m.name, initiallyOnline])),
+  )
+  const setAllMeters = (on: boolean) =>
+    setMeterOnline(Object.fromEntries(METERS.map((m) => [m.name, on])))
+  const setMetersFromLimits = (limits: ReturnType<typeof normalizeLimits>) => {
+    const present = new Set((limits?.meters ?? []).map((m) => m.name))
+    setMeterOnline(Object.fromEntries(METERS.map((m) => [m.name, present.has(m.name)])))
+  }
 
   let disposed = false
   let refreshRunning = false
@@ -78,12 +95,12 @@ function windowSetup(ctx: any) {
     }
   }
 
-  function makeStatusDot() {
+  function makeStatusDot(kind: string) {
     const dot = document.createElement('span')
-    dot.setAttribute('data-status', '1')
+    dot.setAttribute('data-status', kind)
     dot.setAttribute('role', 'img')
     dot.style.cssText =
-      'display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;margin-top:4px;' +
+      'display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;' +
       'background:#dc2626;pointer-events:auto;cursor:default'
     dot.addEventListener('mouseenter', () => showTip(dot))
     dot.addEventListener('mouseleave', hideTip)
@@ -100,18 +117,27 @@ function windowSetup(ctx: any) {
       // dica customizada ao passar o mouse sobre um modelo grátis (as linhas
       // têm pointer-events:auto, o chip não).
       existing.removeAttribute('title')
-      // Chip criado por versão anterior (sem a bolinha): migra no lugar.
-      if (!existing.querySelector('[data-status="1"]')) {
-        const main = existing.querySelector('[data-main="1"]')
-        if (main && main.parentElement === existing) {
-          const row = document.createElement('span')
-          row.style.cssText = 'display:flex;align-items:flex-start;gap:6px'
-          existing.insertBefore(row, main)
-          row.appendChild(makeStatusDot())
-          row.appendChild(main)
-        } else {
-          existing.insertBefore(makeStatusDot(), existing.firstChild)
+      // Chip de versão anterior (bolinhas fora das linhas): remove só as
+      // antigas — as que já estão dentro das linhas são as novas, ficam.
+      const main = existing.querySelector('[data-main="1"]') as HTMLElement | null
+      const dotsHost = existing.querySelector('[data-dots="1"]')
+      let migrated = false
+      if (dotsHost) {
+        dotsHost.remove()
+        migrated = true
+      }
+      existing.querySelectorAll('[data-status]').forEach((n) => {
+        if (!main?.contains(n)) {
+          n.remove()
+          migrated = true
         }
+      })
+      if (migrated && main) delete main.dataset.key
+      if (main?.parentElement === existing) {
+        const row = document.createElement('span')
+        row.style.cssText = 'display:flex;align-items:flex-start;gap:6px'
+        existing.insertBefore(row, main)
+        row.appendChild(main)
       }
       return existing as HTMLElement
     }
@@ -122,7 +148,6 @@ function windowSetup(ctx: any) {
       `<span data-row="1" style="display:flex;align-items:flex-start;gap:6px">` +
       `<span data-main="1" style="display:block;white-space:pre-line;line-height:1.35;text-align:left">${label()}</span></span>` +
       `<span data-free="1" style="font-size:11px;font-weight:500;opacity:.85;display:block;white-space:pre-line;text-align:left"></span>`
-    chip.querySelector('[data-row="1"]')?.prepend(makeStatusDot())
     chip.style.cssText =
       'position:fixed;left:12px;bottom:12px;z-index:99999;max-width:min(300px,90vw);display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;' +
       'padding:6px 10px;border-radius:12px;border:1px solid rgba(128,128,128,.45);background:Canvas;color:CanvasText;' +
@@ -135,16 +160,35 @@ function windowSetup(ctx: any) {
     const chip = ensureChip()
     if (!chip) return
     const text = label()
-    const span = chip.querySelector('[data-main="1"]')
-    if (span && span.textContent !== text) span.textContent = text
-    const dot = chip.querySelector('[data-status="1"]') as HTMLElement | null
-    if (dot) {
-      const on = isOnline()
+    const span = chip.querySelector('[data-main="1"]') as HTMLElement | null
+    if (span && span.dataset.key !== text) {
+      span.dataset.key = text
+      span.textContent = ''
+      for (const line of text.split('\n')) {
+        const meter = METERS.find((m) => line.startsWith(`${m.label}:`))
+        const lineSpan = document.createElement('span')
+        if (meter) {
+          lineSpan.style.cssText = 'display:flex;align-items:center;gap:6px'
+          lineSpan.appendChild(makeStatusDot(meter.name))
+          const txt = document.createElement('span')
+          txt.textContent = line
+          lineSpan.appendChild(txt)
+        } else {
+          lineSpan.style.display = 'block'
+          lineSpan.textContent = line
+        }
+        span.appendChild(lineSpan)
+      }
+    }
+    for (const m of METERS) {
+      const dot = chip.querySelector(`[data-status="${m.name}"]`) as HTMLElement | null
+      if (!dot) continue
+      const on = meterOnline()[m.name] ?? false
       const bg = on ? '#16a34a' : '#dc2626'
       if (dot.style.background !== bg) dot.style.background = bg
       const tipText = on
-        ? 'Online: consultas funcionando'
-        : 'Offline: sem conexão — tentando de novo (5x a cada 10 s e a cada 60 s)'
+        ? `${m.label}: online — consulta de 60 s funcionando`
+        : `${m.label}: offline — sem consulta funcionando (retentando 5x a cada 10 s e a cada 60 s)`
       if (dot.getAttribute('data-tip') !== tipText) {
         dot.setAttribute('data-tip', tipText)
         dot.setAttribute('aria-label', tipText)
@@ -224,10 +268,6 @@ function windowSetup(ctx: any) {
         { isDisposed: () => disposed },
       )
       if (items === null && freeItems() === null) setFreeItems(null)
-      if (!disposed) {
-        if (items !== null) setIsOnline(true)
-        else if (lastLimits === null) setIsOnline(false)
-      }
     } catch {
       if (freeItems() === null) setFreeItems(null)
     } finally {
@@ -258,7 +298,9 @@ function windowSetup(ctx: any) {
       const limitsOut = fresh ?? lastLimits
       if (fresh) {
         lastLimits = fresh
-        setIsOnline(true)
+        setMetersFromLimits(fresh)
+      } else {
+        setAllMeters(false)
       }
       const costUSD = Number(stats?.cost) || 0
 
@@ -304,7 +346,7 @@ function windowSetup(ctx: any) {
     } catch {
       setLabel('Saldo: indisponível')
       setTone('danger')
-      if (lastTraining.size === 0) setIsOnline(false)
+      setAllMeters(false)
     } finally {
       refreshRunning = false
     }
@@ -319,13 +361,13 @@ function windowSetup(ctx: any) {
   }, 60_000)
   // Internet voltou: retenta na hora em vez de esperar o próximo ciclo de 60 s.
   const onOnline = () => {
-    setIsOnline(true)
+    setAllMeters(true)
     paintChip()
     void refresh()
     void fetchFreeModels()
   }
   const onOffline = () => {
-    setIsOnline(false)
+    setAllMeters(false)
     paintChip()
   }
   if (typeof window !== 'undefined') {
