@@ -33,7 +33,7 @@ function windowSetup(ctx: any) {
   const [label, setLabel] = createSignal(`Saldo ${days}d: …`)
   const [tone, setTone] = createSignal<'success' | 'warning' | 'danger' | undefined>(undefined)
   const [freeItems, setFreeItems] = createSignal<Array<{ id: string; name: string; training?: boolean }> | null>(null)
-  // Bolinhas do chip (uma por medidor): verde = consulta de 60 s funcionando
+  // Status por linha do chip (um por medidor): (ONLINE) verde = consulta de 60 s funcionando
   // para aquele medidor, vermelho = offline/falhando (retentando).
   const initiallyOnline = typeof navigator !== 'undefined' ? navigator.onLine : true
   const [meterOnline, setMeterOnline] = createSignal<Record<string, boolean>>(
@@ -99,9 +99,10 @@ function windowSetup(ctx: any) {
     const dot = document.createElement('span')
     dot.setAttribute('data-status', kind)
     dot.setAttribute('role', 'img')
+    dot.textContent = '(offline)'
     dot.style.cssText =
-      'display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;' +
-      'background:#dc2626;pointer-events:auto;cursor:default'
+      'display:inline-block;flex:none;font-size:10px;font-weight:700;line-height:1;' +
+      'color:#dc2626;pointer-events:auto;cursor:default'
     dot.addEventListener('mouseenter', () => showTip(dot))
     dot.addEventListener('mouseleave', hideTip)
     dot.addEventListener('focus', () => showTip(dot))
@@ -184,8 +185,10 @@ function windowSetup(ctx: any) {
       const dot = chip.querySelector(`[data-status="${m.name}"]`) as HTMLElement | null
       if (!dot) continue
       const on = meterOnline()[m.name] ?? false
-      const bg = on ? '#16a34a' : '#dc2626'
-      if (dot.style.background !== bg) dot.style.background = bg
+      const label = on ? '(ONLINE)' : '(offline)'
+      if (dot.textContent !== label) dot.textContent = label
+      const fg = on ? '#16a34a' : '#dc2626'
+      if (dot.style.color !== fg) dot.style.color = fg
       const tipText = on
         ? `${m.label}: online — consulta de 60 s funcionando`
         : `${m.label}: offline — sem consulta funcionando (retentando 5x a cada 10 s e a cada 60 s)`

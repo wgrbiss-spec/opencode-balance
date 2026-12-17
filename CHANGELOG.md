@@ -156,3 +156,9 @@
 - **Motivo:** pedido do usuário — três bolinhas no card, uma para a janela (como já estava), uma para o semanal e uma para o mensal, indicando a consulta de cada um a cada 60 s.
 - **Arquivos afetados:** `src/gui.ts` (`METERS`, `meterOnline`/`setMetersFromLimits`/`setAllMeters`, `makeStatusDot(kind)`, migração/criação das três bolinhas, pintura por medidor, transições no `refresh` e nos eventos online/offline), `dist/gui-experimental.cjs` (build), `README.md`, este `CHANGELOG.md` (esta entrada, somente local). Mudanças locais ainda não commitadas/publicadas no GitHub.
 
+## 2026-12-17 (status (ONLINE)/(offline) no lugar da bolinha)
+
+- **Decisão/alteração:** o marcador por linha deixou de ser uma bolinha colorida e passou a ser o texto **`(ONLINE)` em verde** (`#16a34a`) ou **`(offline)` em vermelho** (`#dc2626`, como pedido), no início da linha de cada medidor; a pintura no `paintChip` agora troca texto (`textContent`) e cor (`color`), mantendo a dica de hover com o nome do medidor e o estado. Lógica de estados (consulta de 60 s por medidor, retentativas, eventos online/offline) inalterada. Build refeito (`npm run build:gui`) e sintaxe conferida.
+- **Motivo:** pedido do usuário — trocar a bolinha por (ONLINE) em verde e (offline) em vermelho.
+- **Arquivos afetados:** `src/gui.ts` (`makeStatusDot` vira selo de texto, pintura por medidor com texto/cor), `dist/gui-experimental.cjs` (build), `README.md`, este `CHANGELOG.md` (esta entrada, somente local). Mudanças locais ainda não commitadas/publicadas no GitHub.
+
