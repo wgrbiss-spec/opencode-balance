@@ -1,4 +1,17 @@
+## 2026-12-18 (instalação e teste da v0.7.0 no Linux + guarda do RPC)
+
+- **Decisão/alteração:** v0.7.0 (criada no Windows) instalada e testada neste notebook Linux: pasta normalizada (nomes com `\` do zip Windows viraram subpastas reais), `rpc.js` incluído no campo `files` do `package.json` (o `index.js` importa `./rpc.js`, que faltava na lista) e registro do RPC no servidor envolvido em guarda defensiva — sem `ctx.rpc` no host, o `setup` inteiro falhava e a tool sumia; agora só o fallback RPC da GUI fica indisponível. GUI reconstruída no Linux (`npm run build:gui`) com bundle byte a byte idêntico ao do Windows; sintaxe de todos os JS conferida; `lib/goUsage.js` testado com payload realista (ISO 8601, status rate-limited, payload vazio).
+- **Motivo:** pedido do usuário — instalar a 0.7.0 aqui, conferir que funciona no Linux e publicar no GitHub (`wgrbiss-spec/opencode-balance`, até então na v0.6.0).
+- **Verificação:** tool `opencode_balance.resumo_saldo` executada ao vivo nesta máquina: limites da conta retornados (janela 5 h/semanal/mensal), câmbio AwesomeAPI e modelos grátis com cores. A rota nova (credencial → API pública do Go) não foi a fonte aqui porque a API local já respondeu os limites; foi exercitada em simulação de `setup` com `ctx` falso (com e sem `rpc`).
+- **Arquivos afetados:** `package.json` (`files`), `index.js` (guarda do registro RPC), este `CHANGELOG.md`.
+
 # CHANGELOG
+
+## 2026-12-18 (v0.7.0 — uso do Go sem depender do Console assinado)
+
+- **Decisão/alteração:** quando `experimental.usage.limits` devolve `null` (location não assinada no Console) ou falha, o plugin passa a consultar o uso do Go direto na API pública do provedor (`GET https://opencode.ai/zen/go/v1/usage`) com a credencial local do integration `opencode` (a mesma da CLI), sem `x-opencode-org-id` — conferido nesta máquina: a API responde 200 só com a chave e devolve `rolling/weekly/monthly` (percent, status, resetsAt). No servidor a credencial vem de `ctx.integration.connection.active('opencode')` + `resolve` (domínio disponível no plugin V2); a GUI não tem esse acesso, então o servidor expõe o contrato RPC `balance-go.usage` e a GUI consome quando a rota oficial não traz medidores. A rota oficial continua tendo prioridade.
+- **Motivo:** relato do usuário de que o chip seguia no fallback `Gasto 30d: R$ 0,00` mesmo na versão atual, porque a rota do Console só responde em workspace assinado na conta Go.
+- **Arquivos afetados:** `lib/goUsage.js` (criado), `rpc.js` (criado), `index.js` (fallback por credencial + registro do RPC), `src/gui.ts` (espelho do contrato e fallback RPC), `dist/gui-experimental.cjs` (build), `package.json` (0.7.0), `README.md`, este `CHANGELOG.md`.
 
 ## 2026-12-15
 

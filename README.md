@@ -40,6 +40,14 @@ Registre no config global (a GUI carrega de lá) usando um caminho **sem espaço
 }
 ```
 
+### Uso do Go sem Console assinado (v0.7.0)
+
+A rota oficial `experimental.usage.limits` só devolve medidores quando a location está assinada num Console workspace. Sem isso, o plugin consulta direto `https://opencode.ai/zen/go/v1/usage` usando a credencial local do provedor `opencode` (a mesma da CLI) e mostra as três janelas (Janela de 5 horas, Semanal, Mensal) com % usado e horário de reinício. Nada de segredo é exibido ou registrado; se não houver credencial, o chip volta ao gasto convertido.
+
+### Windows
+
+Funciona no Windows com OpenCode Desktop ≥ 2.5, sem adaptação de código (JS puro + DOM + `fetch`; a API HTTP local é lida do `service.json`, que no Windows fica em `%USERPROFILE%\.local\state\opencode\service.json`). No config global use barras escapadas e caminho sem espaços, ex.: `"package": "C:\\Users\\<voce>\\opencode-plugins\\opencode-balance"`. No `opencode.jsonc` do workspace, o caminho absoluto Windows também precisa das barras escapadas. Reinicie o OpenCode Desktop depois de editar o config.
+
 ## Limitações
 
 - Não consulta créditos pré-pagos de provedor: o restante vem dos limites que a API do OpenCode expõe para a sua conta (medidores Go em % e budgets em USD quando cadastrados) ou, sem eles, do limite manual `budgetBrl` em R$ menos o gasto convertido. O plugin de referência do DeepSeek lê a conta pelo cofre de credenciais do DSH, que não existe no OpenCode

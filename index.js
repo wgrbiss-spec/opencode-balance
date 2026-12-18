@@ -21,8 +21,10 @@ import {
   formatFreeModelsLines,
   withTrainingFlags,
 } from './lib/freeModels.js'
+import { GO_USAGE_URL, goUsageToLimits } from './lib/goUsage.js'
 import { formatLimitsLines, normalizeLimits } from './lib/limits.js'
 import { aggregateMessages, formatBRL, formatSummary } from './lib/stats.js'
+import { BalanceGo } from './rpc.js'
 
 const DAY_MS = 86_400_000
 
@@ -101,6 +103,33 @@ async function fetchLimitsViaLocalApi(ctx) {
   }
 }
 
+/**
+ * Uso do Go direto pela API pública do provedor, com a credencial local do
+ * integration `opencode` (o mesmo auth da CLI). Usado quando a rota oficial
+ * do Console devolve `null` (location não assinada) — a API responde 200
+ * apenas com a chave, sem `x-opencode-org-id`. Nada de segredo é logado.
+ * @param {any} ctx
+ * @returns {Promise<ReturnType<typeof goUsageToLimits>>}
+ */
+async function fetchGoUsageViaCredential(ctx) {
+  try {
+    const connection = await ctx?.integration?.connection?.active?.('opencode')
+    if (!connection) return null
+    const credential = await ctx.integration.connection.resolve(connection)
+    const token =
+      credential?.type === 'oauth' ? credential.access : credential?.type === 'key' ? credential.key : null
+    if (!token) return null
+    const res = await fetch(GO_USAGE_URL, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!res.ok) return null
+    return goUsageToLimits(await res.json())
+  } catch {
+    return null
+  }
+}
+
 async function fetchLimits(ctx) {
   const candidates = [
     ctx?.client?.experimental?.usage?.limits,
@@ -119,7 +148,7 @@ async function fetchLimits(ctx) {
   }
   const viaHttp = await fetchLimitsViaLocalApi(ctx)
   if (viaHttp && (viaHttp.meters.length > 0 || viaHttp.budgets.length > 0)) return viaHttp
-  return null
+  return await fetchGoUsageViaCredential(ctx)
 }
 
 /**
@@ -270,5 +299,24 @@ export default Plugin.define({
         },
       })
     })
+
+    // A GUI não tem a credencial nem o domínio integration: ela pede os
+    // medidores do Go por RPC a este servidor (lib/goUsage.js).
+    let rpcRegistration = null
+    try {
+      rpcRegistration = await ctx.rpc.register(BalanceGo, {
+        usage: async () => {
+          const limits = await fetchGoUsageViaCredential(ctx)
+          return limits
+            ? { meters: limits.meters }
+            : { meters: [], error: 'Credencial do provedor opencode indisponível ou API do Go sem resposta.' }
+        },
+      })
+    } catch {
+      // host sem domínio rpc: a tool segue registrada; só o fallback da GUI fica indisponível
+    }
+    return async () => {
+      await rpcRegistration?.dispose()
+    }
   },
 })

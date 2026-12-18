@@ -11,11 +11,47 @@
  * Build oficial: `npm run build:gui` -> `dist/gui-experimental.cjs`.
  */
 import { Plugin } from '@opencode/plugin/gui'
+import { Rpc } from '@opencode/plugin/rpc'
 import { createSignal } from 'solid-js'
 import { fetchUsdBrlRate } from '../lib/exchange.js'
 import { fetchGoTrainingFlags, filterFreeGoModels, withTrainingFlags } from '../lib/freeModels.js'
 import { budgetPercentUsed, formatReset, normalizeLimits, primaryBudget } from '../lib/limits.js'
 import { retryOperation } from '../lib/retry.js'
+
+// Espelho de `../rpc.js` (o bundle da GUI não importa arquivos do pacote).
+const empty = { type: 'object', properties: {}, required: [], additionalProperties: false }
+const BalanceGo = Rpc.define({
+  id: 'balance-go',
+  methods: {
+    usage: {
+      input: empty,
+      output: {
+        type: 'object',
+        properties: {
+          meters: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                label: { type: 'string' },
+                percent: { type: 'number' },
+                limited: { type: 'boolean' },
+                resetsAt: { type: 'number' },
+              },
+              required: ['name', 'label', 'percent', 'limited', 'resetsAt'],
+              additionalProperties: false,
+            },
+          },
+          error: { type: 'string' },
+        },
+        required: ['meters'],
+        additionalProperties: false,
+      },
+    },
+  },
+  events: {},
+})
 
 const BALANCE_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="display:block;flex:none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V4Z" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6h11" stroke="currentColor" stroke-width="1.3"/><circle cx="11.2" cy="9.6" r="1.1" fill="currentColor"/></svg>`
 
@@ -361,10 +397,25 @@ function windowSetup(ctx: any) {
       // Limites (janela de 5 horas/semanal/mensal): até 5 tentativas a cada
       // 10 s; se falhar tudo, mantém os últimos medidores exibidos e o ciclo
       // de 60 s (e o evento `online`) tenta de novo, sem desistir.
-      const freshLimits = retryOperation(
-        async () => normalizeLimits(await ctx.client.experimental.usage.limits({})),
-        { isDisposed: () => disposed },
-      )
+      // Quando a rota oficial do Console devolve null (location não
+      // assinada), cai para o uso do Go consultado pelo servidor via RPC
+      // com a credencial local do provedor opencode (só há medidores lá).
+      const fetchLimits = async () => {
+        try {
+          const official = normalizeLimits(await ctx.client.experimental.usage.limits({}))
+          if (official && (official.meters.length > 0 || official.budgets.length > 0)) return official
+        } catch {
+          // tenta o RPC do servidor
+        }
+        try {
+          const out = await ctx.client.rpc(BalanceGo).usage({})
+          if (out && Array.isArray(out.meters) && out.meters.length > 0) return { meters: out.meters, budgets: [] }
+        } catch {
+          // sem servidor/credencial: fica sem medidores
+        }
+        return null
+      }
+      const freshLimits = retryOperation(fetchLimits, { isDisposed: () => disposed })
       const [stats, rate, fresh] = await Promise.all([
         ctx.client.experimental.session.stats({
           from: Date.now() - days * DAY_MS,

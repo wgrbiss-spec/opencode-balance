@@ -1,6 +1,6 @@
 {
   "name": "opencode-balance",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Resumo de gastos do OpenCode (custo USD e tokens locais) como tool + pílula no composer. Sem saldo de provedor.",
   "type": "module",
   "main": "./index.js",
@@ -8,7 +8,7 @@
     ".": "./index.js",
     "./gui-experimental": "./dist/gui-experimental.cjs"
   },
-  "files": ["index.js", "lib", "dist/gui-experimental.cjs"],
+  "files": ["index.js", "rpc.js", "lib", "dist/gui-experimental.cjs"],
   "scripts": {
     "build:gui": "vite build"
   },
