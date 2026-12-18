@@ -10,6 +10,9 @@
  * Não acessa saldo/créditos de nenhum provedor: o valor exibido é o custo
  * registrado pelo próprio OpenCode nas sessões.
  */
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { Plugin } from '@opencode/plugin'
 import { fetchUsdBrlRate } from './lib/exchange.js'
 import {
@@ -46,12 +49,58 @@ async function statsViaClient(ctx, range) {
 }
 
 /**
- * Limites da conta (Go/budgets) — acessíveis no cliente da GUI; no servidor
- * tentamos as mesmas rotas de forma defensiva e, sem elas, a pílula é quem
- * lê os limites direto da conta.
+ * Limites da conta (Go/budgets) — a rota oficial é
+ * `experimental.usage.limits`. Na GUI ela está no cliente completo
+ * (`ctx.client`); no contexto do servidor (V2) ela NÃO é exposta
+ * (`ctx.experimental` só tem terminal/generate/artifact/automation/push
+ * e não há `ctx.client`), então por essa rota o servidor sempre caía no
+ * fallback. A mesma rota existe na API HTTP local do próprio servidor
+ * (`GET /api/experimental/usage/limits`), que é o que a CLI `opencode api`
+ * usa — buscamos url+password no arquivo de descoberta do serviço local
+ * (`service.json`, o mesmo mecanismo da CLI) e consultamos direto.
+ * Se um host futuro expuser a rota no `ctx`, ela tem prioridade.
  * @param {any} ctx
  * @returns {Promise<ReturnType<typeof normalizeLimits>>}
  */
+async function fetchLimitsViaLocalApi(ctx) {
+  try {
+    const stateHome = process.env.XDG_STATE_HOME
+    const candidates = [
+      stateHome ? join(stateHome, 'opencode', 'service.json') : null,
+      join(homedir(), '.local', 'state', 'opencode', 'service.json'),
+    ]
+    let service = null
+    for (const path of candidates) {
+      if (!path) continue
+      try {
+        const parsed = JSON.parse(await readFile(path, 'utf8'))
+        if (parsed?.url && parsed?.password) {
+          service = parsed
+          break
+        }
+      } catch {
+        // próximo caminho de descoberta
+      }
+    }
+    if (!service) return null
+    const url = new URL('/api/experimental/usage/limits', service.url)
+    const directory = ctx?.location?.directory
+    if (directory) url.searchParams.set('location[directory]', directory)
+    const auth = Buffer.from(`opencode:${service.password}`).toString('base64')
+    const res = await fetch(url, {
+      headers: { Authorization: `Basic ${auth}` },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!res.ok) return null
+    const payload = await res.json()
+    // `{ data: null }` = conta não conectada nesta location: sem limites.
+    if (payload && typeof payload === 'object' && 'data' in payload && payload.data == null) return null
+    return normalizeLimits(payload)
+  } catch {
+    return null
+  }
+}
+
 async function fetchLimits(ctx) {
   const candidates = [
     ctx?.client?.experimental?.usage?.limits,
@@ -62,13 +111,14 @@ async function fetchLimits(ctx) {
     if (typeof fn !== 'function') continue
     try {
       const out = await fn.call(ctx?.client?.experimental?.usage ?? ctx?.experimental?.usage, {})
-      if (out?.data == null) return null
       const normalized = normalizeLimits(out)
-      if (normalized) return normalized
+      if (normalized && (normalized.meters.length > 0 || normalized.budgets.length > 0)) return normalized
     } catch {
       // próxima rota
     }
   }
+  const viaHttp = await fetchLimitsViaLocalApi(ctx)
+  if (viaHttp && (viaHttp.meters.length > 0 || viaHttp.budgets.length > 0)) return viaHttp
   return null
 }
 

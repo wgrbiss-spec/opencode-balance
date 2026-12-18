@@ -222,3 +222,21 @@
 - **Motivo:** pedido do usuário — a melhoria não é a versão 4, que já existia.
 - **Arquivos afetados:** `package.json`, `package-lock.json` (versão 0.5.0), `opencode-balance-v0.5.0/` (renomeação da pasta), `opencode_balance_v0.5.0.zip` (raiz do workspace, fora do repositório), este `CHANGELOG.md` (esta entrada), cópia instalada em `~/.config/opencode/plugins/opencode-balance/` (`package.json`, `package-lock.json`).
 
+## 2026-12-18 (janela via API local no servidor)
+
+- **Decisão/alteração:** sim, a janela (5 h/semanal/mensal) é consultável via API — `GET /api/experimental/usage/limits` responde os medidores (`go.rolling` etc.). O fallback no lado servidor era porque o contexto V2 do servidor não expõe essa rota nem `ctx.client` (sonda em runtime: `ctx.experimental` só tem terminal/generate/artifact/automation/push), ao contrário do cliente completo da GUI. Correção só em `fetchLimits`: mantém as rotas `ctx` defensivas (host futuro) e, sem elas, busca url+password no `service.json` local (mesma descoberta da CLI `opencode api`) e consulta a API HTTP local com Basic `opencode:<password>`, passando `location[directory]` do `ctx`; payload sem `data` ou qualquer falha volta ao fallback anterior. Também removido o descarte precoce por `out?.data == null`, que jogava fora payload já desembrulhado.
+- **Motivo:** pedido do usuário — via API (tool) a janela caía no fallback "indisponíveis nesta rota", embora a pílula/GUI mostrasse os medidores.
+- **Arquivos afetados:** `index.js` (fetchLimits + `fetchLimitsViaLocalApi`), este `CHANGELOG.md`, cópia instalada `~/.config/opencode/plugins/opencode-balance/index.js` (sincronizada) e seu `CHANGELOG.md`. Fora do escopo, só registrado: `experimental.session.stats` tem a mesma causa raiz no servidor e segue no fallback de agregação local.
+
+## 2026-12-18 (versão 0.6.0)
+
+- **Decisão/alteração:** versão elevada de 0.5.0 para **0.6.0** (`package.json`/`package-lock.json`), pasta do projeto renomeada para `opencode-balance-v0.6.0/` e novo zip `opencode_balance_v0.6.0.zip` na raiz do workspace (sem `node_modules` nem `.git`), conferido sem dados pessoais nem credenciais. A versão consolida a correção anterior da janela via API local no servidor (`fetchLimitsViaLocalApi`): a descoberta do serviço (`service.json` em `$XDG_STATE_HOME/opencode/` ou `~/.local/state/opencode/`) é a mesma do cliente oficial também no Windows (via `homedir()`), então o mesmo pacote atende o notebook Linux via conta e o notebook Windows via API; sem conta conectada, a API responde `data: null` e a seção de limites segue no fallback, como antes. Sem commit/tag/push nesta etapa — alterações seguem não commitadas na branch `main` para o usuário commitar/publicar.
+- **Motivo:** pedido do usuário — fazer a versão 6 no workspace, para levar ao outro notebook (Windows, via API).
+- **Arquivos afetados:** `package.json`, `package-lock.json` (versão 0.6.0), `opencode-balance-v0.6.0/` (renomeação da pasta), `opencode_balance_v0.6.0.zip` (raiz do workspace, fora do repositório), este `CHANGELOG.md` (esta entrada). Cópia instalada neste notebook Linux não foi alterada nesta etapa além da sincronização de `index.js` da etapa anterior.
+
+
+## 2026-12-18 (publicação da 0.6.0 no GitHub)
+
+- **Decisão/alteração:** commit, tag `v0.6.0` e push da branch `main` para `wgrbiss-spec/opencode-balance` nesta etapa, usando credencial fornecida pelo usuário apenas em memória da sessão de publicação — nenhum token gravado em arquivo, remote ou histórico; conferido antes do commit que não há token nem dado pessoal nos arquivos do repositório.
+- **Motivo:** pedido do usuário — publicar a versão 6 no GitHub.
+- **Arquivos afetados:** este `CHANGELOG.md` (esta entrada); nenhum arquivo de código além do já incluído na 0.6.0.
