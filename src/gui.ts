@@ -14,7 +14,7 @@ import { Plugin } from '@opencode/plugin/gui'
 import { createSignal } from 'solid-js'
 import { fetchUsdBrlRate } from '../lib/exchange.js'
 import { fetchGoTrainingFlags, filterFreeGoModels, withTrainingFlags } from '../lib/freeModels.js'
-import { budgetPercentUsed, normalizeLimits, primaryBudget } from '../lib/limits.js'
+import { budgetPercentUsed, formatReset, normalizeLimits, primaryBudget } from '../lib/limits.js'
 import { retryOperation } from '../lib/retry.js'
 
 const BALANCE_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="display:block;flex:none" aria-hidden="true"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V4Z" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6h11" stroke="currentColor" stroke-width="1.3"/><circle cx="11.2" cy="9.6" r="1.1" fill="currentColor"/></svg>`
@@ -50,10 +50,25 @@ function windowSetup(ctx: any) {
   let refreshRunning = false
   let freeRunning = false
   let lastLimits: ReturnType<typeof normalizeLimits> = null
+  // Tooltip da data de reinício por medidor (rótulo -> texto), montado no
+  // refresh junto das linhas: a linha visível mostra só data/hora, e o
+  // informativo completo (com segundos e quanto falta) só aparece no hover.
+  let resetTips: Record<string, string> = {}
 
   const budgetBrl = Number(ctx.options?.budgetBRL ?? ctx.options?.budgetBrl) || null
   const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v)
   const fmtUSD = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }).format(v)
+  const formatTimeUntil = (ms: number) => {
+    if (!ms) return ''
+    const diff = ms - Date.now()
+    if (diff <= 0) return 'horário já atingido'
+    const mins = Math.floor(diff / 60_000)
+    if (mins < 1) return 'em menos de 1 min'
+    const days = Math.floor(mins / 1440)
+    const hours = Math.floor((mins % 1440) / 60)
+    const restMins = mins % 60
+    return days > 0 ? `em ${days}d ${hours}h` : hours > 0 ? `em ${hours}h ${restMins}min` : `em ${restMins}min`
+  }
 
   function ensureTip() {
     if (typeof document === 'undefined' || !document.body) return null
@@ -165,15 +180,58 @@ function windowSetup(ctx: any) {
     if (span && span.dataset.key !== text) {
       span.dataset.key = text
       span.textContent = ''
-      for (const line of text.split('\n')) {
+      const rawLines = text.split('\n')
+      for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i]
         const meter = METERS.find((m) => line.startsWith(`${m.label}:`))
         const lineSpan = document.createElement('span')
         if (meter) {
-          lineSpan.style.cssText = 'display:flex;align-items:center;gap:6px'
+          // Status centrado verticalmente em relação às duas linhas do campo
+          // (rótulo + data/hora), para pertencer visualmente ao bloco inteiro.
+          lineSpan.style.cssText = 'display:flex;align-items:center;gap:6px;pointer-events:auto'
+          lineSpan.setAttribute('data-meter', meter.name)
+          // Hover em qualquer parte do bloco do medidor (status, rótulo ou
+          // data/hora) mostra o mesmo informativo completo do reinício.
+          lineSpan.addEventListener('mouseenter', () => showTip(lineSpan))
+          lineSpan.addEventListener('mouseleave', hideTip)
+          lineSpan.addEventListener('focus', () => showTip(lineSpan))
+          lineSpan.addEventListener('blur', hideTip)
           lineSpan.appendChild(makeStatusDot(meter.name))
+          // Coluna do medidor: rótulo e, logo abaixo, só a data/hora do
+          // reinício (sem o rótulo "Reinicia:", que repetido 3x pesava no
+          // chip) — os dois começando no mesmo alinhamento (após o status).
+          const col = document.createElement('span')
+          col.style.cssText = 'display:block;min-width:0'
           const txt = document.createElement('span')
+          txt.style.display = 'block'
           txt.textContent = line
-          lineSpan.appendChild(txt)
+          txt.addEventListener('mouseenter', () => showTip(txt))
+          txt.addEventListener('mouseleave', hideTip)
+          txt.addEventListener('focus', () => showTip(txt))
+          txt.addEventListener('blur', hideTip)
+          col.appendChild(txt)
+          const next = rawLines[i + 1]
+          if (next !== undefined && !METERS.some((mm) => next.startsWith(`${mm.label}:`))) {
+            const resetDate = document.createElement('span')
+            resetDate.style.cssText = 'display:block;font-size:11px;opacity:.75'
+            resetDate.textContent = next
+            const tipText = resetTips[meter.label]
+            if (tipText) {
+              resetDate.setAttribute('data-tip', tipText)
+              resetDate.setAttribute('aria-label', tipText)
+              // O chip tem pointer-events:none; a data precisa reativar para
+              // receber o hover e mostrar o informativo do reinício.
+              resetDate.style.pointerEvents = 'auto'
+              resetDate.style.cursor = 'default'
+              resetDate.addEventListener('mouseenter', () => showTip(resetDate))
+              resetDate.addEventListener('mouseleave', hideTip)
+              resetDate.addEventListener('focus', () => showTip(resetDate))
+              resetDate.addEventListener('blur', hideTip)
+            }
+            col.appendChild(resetDate)
+            i++
+          }
+          lineSpan.appendChild(col)
         } else {
           lineSpan.style.display = 'block'
           lineSpan.textContent = line
@@ -189,12 +247,29 @@ function windowSetup(ctx: any) {
       if (dot.textContent !== label) dot.textContent = label
       const fg = on ? '#16a34a' : '#dc2626'
       if (dot.style.color !== fg) dot.style.color = fg
-      const tipText = on
-        ? `${m.label}: online — consulta de 60 s funcionando`
-        : `${m.label}: offline — sem consulta funcionando (retentando 5x a cada 10 s e a cada 60 s)`
+      const statusText = on
+        ? 'online — consulta de 60 s funcionando'
+        : 'offline — sem consulta funcionando (retentando 5x a cada 10 s e a cada 60 s)'
+      const resetTip = resetTips[m.label]
+      const tipText = resetTip ? `${resetTip} • Status: ${statusText}` : `${m.label}: ${statusText}`
       if (dot.getAttribute('data-tip') !== tipText) {
         dot.setAttribute('data-tip', tipText)
         dot.setAttribute('aria-label', tipText)
+      }
+      // Mesmo informativo em todo o contexto do medidor (bloco, rótulo e
+      // data/hora), atualizado a cada paint para acompanhar status/reinício.
+      const row = chip.querySelector(`[data-meter="${m.name}"]`) as HTMLElement | null
+      if (row) {
+        if (row.getAttribute('data-tip') !== tipText) {
+          row.setAttribute('data-tip', tipText)
+          row.setAttribute('aria-label', tipText)
+        }
+        row.querySelectorAll('span').forEach((n) => {
+          if (n.getAttribute('data-tip') !== tipText) {
+            n.setAttribute('data-tip', tipText)
+            n.setAttribute('aria-label', tipText)
+          }
+        })
       }
     }
     const freeSpan = chip.querySelector('[data-free="1"]')
@@ -321,10 +396,17 @@ function windowSetup(ctx: any) {
           lines.push(rate ? `Saldo: ${fmtBRL(remainingUSD * rate.rate)}` : `Saldo: ${fmtUSD(remainingUSD)}`)
           toneLevel = Math.max(toneLevel, pct >= 100 ? 2 : pct >= 80 ? 1 : 0)
         }
+        const nextTips: Record<string, string> = {}
         for (const m of meters) {
           lines.push(`${m.label}: ${Math.round(m.percent)}% usado`)
+          // Visível só a data/hora (sem segundos); o completo vai no tooltip.
+          lines.push(formatReset(m.resetsAt, false))
+          nextTips[m.label] = m.resetsAt
+            ? `${m.label} reinicia em ${formatReset(m.resetsAt)} (${formatTimeUntil(m.resetsAt)}) — nesse horário o medidor zera e volta a aceitar uso`
+            : `${m.label}: sem horário de reinício informado pela API`
           toneLevel = Math.max(toneLevel, m.limited || m.percent >= 90 ? 2 : m.percent >= 70 ? 1 : 0)
         }
+        resetTips = nextTips
         setLabel(lines.join('\n'))
         setTone(toneLevel === 2 ? 'danger' : toneLevel === 1 ? 'warning' : 'success')
       } else {

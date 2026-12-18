@@ -168,3 +168,51 @@
 - **Motivo:** pedido do usuário — atualizar a pasta do workspace e versioná-la.
 - **Arquivos afetados:** `package.json`, `package-lock.json` (versão da raiz), este `CHANGELOG.md` (esta entrada, somente local), cópia do workspace `opencode-balance/` (sincronizada e commitada com tag `v0.4.0`).
 
+## 2026-12-18 (clone no workspace)
+
+- **Decisão/alteração:** clonado `wgrbiss-spec/opencode-balance` (branch `main`, commit `91513be`, versão 0.4.0) do GitHub para `opencode-balance/` no workspace; nenhuma alteração de código. Esta entrada fica apenas local (não commitada).
+- **Motivo:** pedido do usuário — baixar o plugin para o workspace.
+- **Arquivos afetados:** `opencode-balance/` (clone criado), este `CHANGELOG.md` (esta entrada, somente local).
+
+## 2026-12-18 (chip: linha Reinicia por medidor)
+
+- **Decisão/alteração:** cada medidor do chip (Janela de 5 horas, Semanal, Mensal) passou a ser seguido de uma linha `Reinicia: dd/mm/aaaa hh:mm:ss`, com data e hora do campo `resetsAt` já retornado pela rota oficial `experimental.usage.limits` e já capturado por `normalizeLimits` — nenhuma fonte nova e nenhum dado de conta salvo no repositório (a conferência ao vivo na conta foi efêmera, só em memória). `formatReset` em `lib/limits.js` passou a formatar dia/mês/ano e hora/minuto/segundo em pt-BR (vale também para as linhas da tool). Build da GUI refeito (`npm run build:gui`, após `npm ci`); teste sintético de `normalizeLimits`/`formatReset`/`formatLimitsLines` conferindo as três linhas `Reinicia:` (e o caso sem `resetsAt`).
+- **Motivo:** pedido do usuário — mostrar no plugin, abaixo de cada medidor, quando ele reinicia (data e hora), para publicar essa melhoria no GitHub.
+- **Arquivos afetados:** `src/gui.ts` (linha `Reinicia:` após cada medidor), `lib/limits.js` (`formatReset` com ano e segundos), `dist/gui-experimental.cjs` (build), `README.md`, este `CHANGELOG.md`.
+
+## 2026-12-18 (chip: Reinicia em cima, data embaixo)
+
+- **Decisão/alteração:** ajuste de layout pedido em seguida — a linha única `Reinicia: <data>` virou duas linhas sob cada medidor: `Reinicia:` na linha de cima e a data/hora na linha de baixo, ambas dentro da coluna do medidor no chip (após o status), começando no mesmo alinhamento do rótulo (Janela de 5 horas, Semanal, Mensal). `paintChip` passou a agrupar rótulo + `Reinicia:` + data numa coluna flex; build da GUI refeito e cópia instalada sincronizada (`src/gui.ts`, `dist/gui-experimental.cjs`). Nenhum dado de conta adicionado aos arquivos.
+- **Motivo:** pedido do usuário — colocar o `Reinicia:` na linha de cima da data, no mesmo alinhamento dos medidores.
+- **Arquivos afetados:** `src/gui.ts` (linhas `Reinicia:`/data separadas e coluna alinhada no `paintChip`), `dist/gui-experimental.cjs` (build), `README.md`, este `CHANGELOG.md`, cópia instalada em `~/.config/opencode/plugins/opencode-balance/` (`src/gui.ts`, `dist/gui-experimental.cjs`).
+
+## 2026-12-18 (chip: só data/hora visível, reinício completo no hover)
+
+- **Decisão/alteração:** ajuste de estética/UX pedido em seguida — removido o rótulo `Reinicia:` repetido por medidor; visível fica só a data/hora do reinício (`dd/mm/aaaa, hh:mm`, sem segundos), em fonte menor e esmaecida, na coluna do medidor sob o rótulo. Passar o mouse sobre essa data abre o informativo (mesmo padrão visual do tooltip dos modelos grátis) com o horário exato do reinício com segundos, quanto falta até ele (calculado na hora) e o que acontece nesse horário (`<Medidor> reinicia em <data> (<falta>) — nesse horário o medidor zera e volta a aceitar uso`); sem `resetsAt`, informa que a API não retornou horário. `formatReset` ganhou o parâmetro `withSeconds` (padrão `true`, tool intacta); build refeito e cópia instalada sincronizada. Nenhum dado de conta gravado.
+- **Motivo:** pedido do usuário — estética do chip com 9 linhas (rótulo/`Reinicia:`/data ×3) estava pesada; sugestão de UX adotada: esconder o rótulo repetido e o detalhe no hover.
+- **Arquivos afetados:** `src/gui.ts` (linha visível só data/hora menor/esmaecida com `data-tip` de reinício completo no hover, `resetTips`/`formatTimeUntil`), `lib/limits.js` (`formatReset(ms, withSeconds)`), `dist/gui-experimental.cjs` (build), `README.md`, este `CHANGELOG.md`, cópia instalada em `~/.config/opencode/plugins/opencode-balance/` (`src/gui.ts`, `lib/limits.js`, `dist/gui-experimental.cjs`).
+
+## 2026-12-18 (chip: status centrado no bloco do medidor)
+
+- **Decisão/alteração:** o status `(ONLINE)`/`(offline)` de cada medidor passou de `align-items:flex-start` para `align-items:center` na linha flex do `paintChip`, ficando centrado verticalmente em relação às duas linhas do campo (rótulo + data/hora) a que pertence, em vez de alinhado só ao topo da primeira linha. Build refeito e cópia instalada sincronizada (`src/gui.ts`, `dist/gui-experimental.cjs`); nenhum outro comportamento alterado e nenhum dado de conta gravado.
+- **Motivo:** pedido do usuário — o status ficou meio desalinhado em relação às duas linhas do campo após o layout de duas linhas.
+- **Arquivos afetados:** `src/gui.ts` (`align-items:center` na linha do medidor), `dist/gui-experimental.cjs` (build), este `CHANGELOG.md`, cópia instalada em `~/.config/opencode/plugins/opencode-balance/` (`src/gui.ts`, `dist/gui-experimental.cjs`).
+
+## 2026-12-18 (chip: informativo de reinício em todo o bloco do medidor)
+
+- **Decisão/alteração:** o informativo completo do reinício deixou de aparecer só no hover sobre a data e passou a aparecer em todo o contexto do medidor — status `(ONLINE)`/`(offline)`, rótulo (Janela de 5 horas/Semanal/Mensal) e data/hora: a linha do medidor no chip ganhou `data-meter` + `pointer-events:auto` + listeners de hover, o rótulo ganhou os mesmos listeners, e o texto do tooltip foi unificado (`<reinício completo> • Status: <status da consulta>`, preservando a dica anterior do status), aplicado a todos os elementos do bloco a cada `paintChip` para acompanhar status/reinício sem exigir rebuild do DOM. Build refeito e cópia instalada sincronizada; nenhum dado de conta gravado.
+- **Motivo:** pedido do usuário — mostrar a informação completa de reinício em todo o contexto do medidor, não só ao passar o mouse sobre a data.
+- **Arquivos afetados:** `src/gui.ts` (hover no bloco inteiro do medidor com tooltip unificado reinício+status), `dist/gui-experimental.cjs` (build), `README.md`, este `CHANGELOG.md`, cópia instalada em `~/.config/opencode/plugins/opencode-balance/` (`src/gui.ts`, `dist/gui-experimental.cjs`).
+
+## 2026-12-18 (zip de backup e preparação para publicar)
+
+- **Decisão/alteração:** gerado `opencode_balance_reinicia_20261218.zip` na raiz do workspace a partir desta pasta do projeto (sem `node_modules` nem `.git`), contendo o plugin com a melhoria do reinício (data/hora visível, tooltip completo no hover de todo o bloco do medidor), build `dist/` atualizado e este registro — conferido sem dados pessoais (nenhum ID de conta/horário real) antes do zip. Alterações seguem não commitadas na branch `main`, prontas para o usuário commitar/publicar no GitHub; versão do `package.json` mantida em 0.4.0.
+- **Motivo:** pedido do usuário — separar um zip no workspace para backup e preparar para publicar no GitHub.
+- **Arquivos afetados:** `opencode_balance_reinicia_20261218.zip` (criado na raiz do workspace, fora do repositório), este `CHANGELOG.md` (esta entrada).
+
+## 2026-12-18 (pasta com versão no nome e novo zip)
+
+- **Decisão/alteração:** pasta do projeto renomeada de `opencode-balance/` para `opencode-balance-v0.4.0/` (versão atual do `package.json`, mantida sem bump nesta etapa) e novo `opencode_balance_v0.4.0.zip` gerado na raiz do workspace a partir dela, sem `node_modules` nem `.git`, conferido sem dados pessoais nem credenciais. Alterações seguem não commitadas, prontas para publicar. O zip anterior `opencode_balance_reinicia_20261218.zip` foi mantido no workspace.
+- **Motivo:** pedido do usuário — colocar a versão no final da pasta e zipar novamente.
+- **Arquivos afetados:** `opencode-balance-v0.4.0/` (renomeação da pasta do projeto), `opencode_balance_v0.4.0.zip` (criado na raiz do workspace, fora do repositório), este `CHANGELOG.md` (esta entrada).
+
