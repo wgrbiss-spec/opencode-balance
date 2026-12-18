@@ -216,3 +216,9 @@
 - **Motivo:** pedido do usuário — colocar a versão no final da pasta e zipar novamente.
 - **Arquivos afetados:** `opencode-balance-v0.4.0/` (renomeação da pasta do projeto), `opencode_balance_v0.4.0.zip` (criado na raiz do workspace, fora do repositório), este `CHANGELOG.md` (esta entrada).
 
+## 2026-12-18 (versão 0.5.0)
+
+- **Decisão/alteração:** correção de versão — a melhoria de reinício publicada sobre a `main` ainda constava como 0.4.0, versão que já existia (tag `v0.4.0` no commit anterior). Versão do `package.json`/`package-lock.json` elevada de 0.4.0 para **0.5.0**, pasta do projeto renomeada para `opencode-balance-v0.5.0/` e novo zip `opencode_balance_v0.5.0.zip` gerado na raiz do workspace (sem `node_modules` nem `.git`); commit e tag `v0.5.0` com push nesta etapa. Nenhum dado pessoal ou credencial nos arquivos.
+- **Motivo:** pedido do usuário — a melhoria não é a versão 4, que já existia.
+- **Arquivos afetados:** `package.json`, `package-lock.json` (versão 0.5.0), `opencode-balance-v0.5.0/` (renomeação da pasta), `opencode_balance_v0.5.0.zip` (raiz do workspace, fora do repositório), este `CHANGELOG.md` (esta entrada), cópia instalada em `~/.config/opencode/plugins/opencode-balance/` (`package.json`, `package-lock.json`).
+
